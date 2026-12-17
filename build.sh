@@ -27,6 +27,11 @@ mk-build-deps --install --remove \
   --tool 'apt-get -y --no-install-recommends -o Debug::pkgProblemResolver=yes' \
   debian/control
 
+# Ubuntu 20.04 ships php-common 2:75 (and earlier focal PPA installs are <= 2:98), while
+# packages.sury.org's newer php-common (>= 2:103~) declares Breaks against older focal PECL
+# packages (redis, imagick, memcached, xdebug, apcu, etc.). Relax the dependency back to 1:81~.
+sed -i -E 's/php-common \(>= 2:[0-9]+~\)/php-common (>= 1:81~)/g' debian/control
+
 # The focal version sorts below the jammy one, but above the last focal build, so force it.
 dch --newversion "$NEW_VERSION" --force-bad-version --distribution focal --force-distribution \
   "Rebuild of ${JAMMY_VERSION} for Ubuntu 20.04 (includes December 2026 PHP security fixes: CVE-2026-151113, CVE-2026-151070, CVE-2026-128988, and others)."

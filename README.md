@@ -30,7 +30,7 @@
 
 The [deb.sury.org](https://packages.sury.org/php/) repository (which replaced the retired `ondrej/php` Launchpad PPA in November 2026) applied the fixes to every PHP version it maintains, **but it no longer publishes packages for Ubuntu 20.04**. Servers still on Ubuntu 20.04 with PHP from that repository have no patched package to install.
 
-This repository takes the patched Ubuntu 22.04 source packages from `packages.sury.org/php` and rebuilds them, unchanged, on Ubuntu 20.04. Only the version number changes. Because they are based on the latest sources, the packages also include every security fix published after Ubuntu 20.04 support ended.
+This repository takes the patched Ubuntu 22.04 source packages from `packages.sury.org/php` and rebuilds them on Ubuntu 20.04. The upstream PHP source code is untouched; only the package version and the `php-common` minimum version constraint (relaxed from `>= 2:103~` back to `>= 1:81~` so Ubuntu 20.04's `php-common` and existing PECL extensions remain compatible) change. Because they are based on the latest sources, the packages also include every security fix published after Ubuntu 20.04 support ended.
 
 ## Available versions
 
@@ -178,7 +178,7 @@ Extensions maintained as separate source packages (`imagick`, `redis`, `memcache
 
 Everything runs on GitHub Actions ([`build.yml`](.github/workflows/build.yml)), on every push to `main` and on manual dispatch:
 
-1. **Build**: for each PHP version, [`build.sh`](build.sh) runs inside an `ubuntu:20.04` container. It downloads the Ubuntu 22.04 source package from `packages.sury.org/php`, installs the build dependencies from the Ubuntu 20.04 archive, sets the new version with a `+backport2` suffix, and builds the packages with `dpkg-buildpackage` (without the upstream test suite).
+1. **Build**: for each PHP version, [`build.sh`](build.sh) runs inside an `ubuntu:20.04` container. It downloads the Ubuntu 22.04 source package from `packages.sury.org/php`, installs the build dependencies from the Ubuntu 20.04 archive, relaxes the `php-common` dependency from `>= 2:103~` back to `>= 1:81~` for Ubuntu 20.04 compatibility, sets the new version with a `+backport2` suffix, and builds the packages with `dpkg-buildpackage` (without the upstream test suite).
 2. **Test**: for each PHP version, [`test.sh`](test.sh) installs the CLI, PHP-FPM and common extensions in a clean `ubuntu:20.04` container, checks the package versions and the loaded extensions, sends a FastCGI request to PHP-FPM, and checks that the changelog lists the CVE fixes. For PHP 7.4, it first installs Ubuntu's own packages and replaces them with the [Quick start](#quick-start) commands. Only versions that pass are released.
 3. **Release**: packs each version into `phpX.Y-focal-amd64.tar.gz` with a `SHA256SUMS` file inside, writes a top-level `SHA256SUMS`, and publishes everything to the release.
 
