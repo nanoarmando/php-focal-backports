@@ -9,6 +9,8 @@ set -euo pipefail
 
 RELEASE_URL="${RELEASE_URL:-https://github.com/nanoarmando/php-focal-backports/releases/latest/download}"
 WORK_DIR="${WORK_DIR:-$HOME/php-focal-backports}"
+# Keep in sync with RELEASE_TAG ("focal-<suffix>") and the matrix in .github/workflows/build.yml.
+TARGET_SUFFIX="${TARGET_SUFFIX:-backport2}"
 SUPPORTED="5.6 7.3 7.4 8.0 8.1"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -18,8 +20,7 @@ package_list() {
     | awk '$1 == "ii" {print $2, $3}'
 }
 installed_packages() { package_list "$1" | awk '{print $1}'; }
-not_backported() { package_list "$1" | awk '$2 !~ /\+backport[0-9]+$/'; }
-backported() { package_list "$1" | awk '$2 ~ /\+backport[0-9]+$/'; }
+not_at_target() { package_list "$1" | awk -v s="$TARGET_SUFFIX" '$2 !~ ("\\+" s "$")'; }
 
 restart_services() {
   echo "=== Restarting services"
@@ -51,10 +52,17 @@ rollback() {
   echo "=== Result"
   local status=0
   for v in "${versions[@]}"; do
-    local left
-    left=$(backported "$v")
-    if [ -n "$left" ]; then
-      echo "PHP $v: still patched:"; echo "$left"; status=1
+    local mismatch=""
+    for deb in "$WORK_DIR/rollback/php$v"/*.deb; do
+      local pkg expected actual
+      read -r pkg expected < <(dpkg-deb -W -f='${Package} ${Version}\n' "$deb")
+      actual=$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null || true)
+      if [ "$actual" != "$expected" ]; then
+        mismatch+="$pkg: expected $expected, got ${actual:-not installed}"$'\n'
+      fi
+    done
+    if [ -n "$mismatch" ]; then
+      echo "PHP $v: rollback incomplete:"; printf '%s' "$mismatch"; status=1
     else
       echo "PHP $v: rolled back to $(dpkg-query -W -f='${Version}' "php$v-common")"
     fi
@@ -75,9 +83,9 @@ fi
 
 versions=()
 for v in $SUPPORTED; do
-  if [ -n "$(not_backported "$v")" ]; then versions+=("$v"); fi
+  if [ -n "$(not_at_target "$v")" ]; then versions+=("$v"); fi
 done
-[ ${#versions[@]} -gt 0 ] || { echo "Nothing to upgrade: every installed PHP version is already patched."; exit 0; }
+[ ${#versions[@]} -gt 0 ] || { echo "Nothing to upgrade: every installed PHP version is already at +$TARGET_SUFFIX."; exit 0; }
 echo "PHP versions to upgrade: ${versions[*]}"
 
 command -v dpkg-repack > /dev/null || apt-get install -y --no-install-recommends dpkg-repack
@@ -120,9 +128,9 @@ restart_services "${versions[@]}"
 echo "=== Result"
 status=0
 for v in "${versions[@]}"; do
-  left=$(not_backported "$v")
+  left=$(not_at_target "$v")
   if [ -n "$left" ]; then
-    echo "PHP $v: NOT patched:"; echo "$left"; status=1
+    echo "PHP $v: NOT upgraded to +$TARGET_SUFFIX:"; echo "$left"; status=1
   else
     echo "PHP $v: OK, $("php$v" -r 'echo PHP_VERSION;') ($(dpkg-query -W -f='${Version}' "php$v-common"))"
   fi

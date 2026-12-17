@@ -2,7 +2,7 @@
 # Install the rebuilt packages of one PHP version on a clean Ubuntu 20.04 and check that they work.
 # Usage: test.sh <source-package> <deb-dir> <release-suffix> [upgrade]
 # With "upgrade", Ubuntu's own packages are installed first and replaced with the README Quick start commands.
-# Example: test.sh php7.4 debs backport1 upgrade
+# Example: test.sh php7.4 debs backport2 upgrade
 set -euo pipefail
 
 SOURCE="$1"
@@ -63,6 +63,8 @@ grep -q "fpm ok" <<< "$response"
 echo "--- The upstream changelog lists the fixes"
 # The Ubuntu image does not install /usr/share/doc, so read it from the package.
 # The bracketed form only appears in the upstream entry, not in the one added by build.sh.
-dpkg-deb --fsys-tarfile "$DEB_DIR/php${V}-common"_*.deb \
+changelog=$(dpkg-deb --fsys-tarfile "$DEB_DIR/php${V}-common"_*.deb \
   | tar -xO "./usr/share/doc/php${V}-common/changelog.Debian.gz" \
-  | gunzip | grep -F '[CVE-2026-109618, CVE-2026-109619]'
+  | gunzip)
+grep -F '[CVE-2026-151113]' <<< "$changelog"
+grep -F '[CVE-2026-151070]' <<< "$changelog"

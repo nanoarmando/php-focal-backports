@@ -2,7 +2,7 @@
 
 # php-focal-backports
 
-**Patched PHP packages for Ubuntu 20.04 servers that the ondrej/php PPA no longer covers.**
+**Patched PHP packages for Ubuntu 20.04 servers that `deb.sury.org` (`ondrej/php`) no longer covers.**
 
 [![Build](https://github.com/nanoarmando/php-focal-backports/actions/workflows/build.yml/badge.svg)](https://github.com/nanoarmando/php-focal-backports/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/nanoarmando/php-focal-backports?label=release)](https://github.com/nanoarmando/php-focal-backports/releases/latest)
@@ -13,7 +13,7 @@
 </div>
 
 > [!IMPORTANT]
-> These packages include the fixes for **CVE-2026-109618** and **CVE-2026-109619**, two critical (CVSS 9.2) unauthenticated remote code execution vulnerabilities in PHP, published on 2026-10-21. See the [PHP advisory](https://www.php.net/archive/2026.php#2026-10-21-5).
+> These packages include the fixes from the **2026-12-17 PHP security release** (including **CVE-2026-151113**, **CVE-2026-151070**, **CVE-2026-128988**, and **CVE-2026-150691**; see the [PHP advisory](https://www.php.net/archive/2026.php#2026-12-17-1)), as well as all earlier backported fixes including **CVE-2026-109618**, **CVE-2026-109619**, and **CVE-2026-126714**.
 
 ## Contents
 
@@ -23,25 +23,26 @@
 - [Installation](#installation)
 - [Included packages](#included-packages)
 - [How the packages are built](#how-the-packages-are-built)
+- [Contributing](#contributing)
 - [Limitations](#limitations)
 
 ## Why this exists
 
-The [ondrej/php](https://launchpad.net/~ondrej/+archive/ubuntu/php) PPA applied the fixes to every PHP version it maintains, **but it no longer publishes packages for Ubuntu 20.04**. Servers still on Ubuntu 20.04 with PHP from that PPA have no patched package to install.
+The [deb.sury.org](https://packages.sury.org/php/) repository (which replaced the retired `ondrej/php` Launchpad PPA in November 2026) applied the fixes to every PHP version it maintains, **but it no longer publishes packages for Ubuntu 20.04**. Servers still on Ubuntu 20.04 with PHP from that repository have no patched package to install.
 
-This repository takes the patched Ubuntu 22.04 source packages from the PPA and rebuilds them, unchanged, on Ubuntu 20.04. Only the version number changes. Because they are based on the latest sources, the packages also include every security fix the PPA released after it stopped publishing for Ubuntu 20.04.
+This repository takes the patched Ubuntu 22.04 source packages from `packages.sury.org/php` and rebuilds them, unchanged, on Ubuntu 20.04. Only the version number changes. Because they are based on the latest sources, the packages also include every security fix published after Ubuntu 20.04 support ended.
 
 ## Available versions
 
 | PHP | Package version | Based on |
 |:---:|---|---|
-| **8.1** | `8.1.34-9+ubuntu20.04.1+backport1` | `8.1.34-9` |
-| **8.0** | `1:8.0.30-25+ubuntu20.04.1+backport1` | `1:8.0.30-25` |
-| **7.4** | `1:7.4.33-31+ubuntu20.04.1+backport1` | `1:7.4.33-31` |
-| **7.3** | `7.3.33-35+ubuntu20.04.1+backport1` | `7.3.33-35` |
-| **5.6** | `5.6.40-104+ubuntu20.04.1+backport1` | `5.6.40-104` |
+| **8.1** | `8.1.34-20+ubuntu20.04.1+backport2` | `8.1.34-20` |
+| **8.0** | `1:8.0.30-37+ubuntu20.04.1+backport2` | `1:8.0.30-37` |
+| **7.4** | `1:7.4.33-43+ubuntu20.04.1+backport2` | `1:7.4.33-43` |
+| **7.3** | `7.3.33-47+ubuntu20.04.1+backport2` | `7.3.33-47` |
+| **5.6** | `5.6.40-114+ubuntu20.04.1+backport2` | `5.6.40-114` |
 
-"Based on" is the ondrej/php source package for Ubuntu 22.04.
+"Based on" is the `packages.sury.org/php` source package for Ubuntu 22.04 (`jammy`).
 
 ## Quick start
 
@@ -75,7 +76,7 @@ installed=$(dpkg-query -W -f='${Package} ${Status}\n' "php${V}*" "libapache2-mod
 sudo dpkg -i $(for p in $installed; do ls "${p}"_*.deb; done)
 
 sudo systemctl restart "php${V}-fpm"
-dpkg -s "php${V}-common" | grep Version   # must end in +backport1
+dpkg -s "php${V}-common" | grep Version   # must end in +backport2
 ```
 
 The commands upgrade **only the packages that are already installed**. Read [Installation](#installation) for the details and the rollback steps.
@@ -115,7 +116,7 @@ The commands upgrade **only the packages that are already installed**. Read [Ins
    | PHP-FPM (Apache or Nginx) | `sudo systemctl restart php8.1-fpm` |
    | Apache with `mod_php` | `sudo systemctl restart apache2` |
 
-5. **Verify** that `dpkg -s php8.1-common | grep Version` ends in `+backport1`.
+5. **Verify** that `dpkg -s php8.1-common | grep Version` ends in `+backport2`.
 
 Repeat the steps for every PHP version installed on the server.
 
@@ -177,11 +178,54 @@ Extensions maintained as separate source packages (`imagick`, `redis`, `memcache
 
 Everything runs on GitHub Actions ([`build.yml`](.github/workflows/build.yml)), on every push to `main` and on manual dispatch:
 
-1. **Build**: for each PHP version, [`build.sh`](build.sh) runs inside an `ubuntu:20.04` container. It downloads the Ubuntu 22.04 source package from Launchpad, installs the build dependencies from the Ubuntu 20.04 archive, sets the new version with a `+backport1` suffix, and builds the packages with `dpkg-buildpackage` (without the upstream test suite).
+1. **Build**: for each PHP version, [`build.sh`](build.sh) runs inside an `ubuntu:20.04` container. It downloads the Ubuntu 22.04 source package from `packages.sury.org/php`, installs the build dependencies from the Ubuntu 20.04 archive, sets the new version with a `+backport2` suffix, and builds the packages with `dpkg-buildpackage` (without the upstream test suite).
 2. **Test**: for each PHP version, [`test.sh`](test.sh) installs the CLI, PHP-FPM and common extensions in a clean `ubuntu:20.04` container, checks the package versions and the loaded extensions, sends a FastCGI request to PHP-FPM, and checks that the changelog lists the CVE fixes. For PHP 7.4, it first installs Ubuntu's own packages and replaces them with the [Quick start](#quick-start) commands. Only versions that pass are released.
 3. **Release**: packs each version into `phpX.Y-focal-amd64.tar.gz` with a `SHA256SUMS` file inside, writes a top-level `SHA256SUMS`, and publishes everything to the release.
 
 The full build log of every release is public in the [Actions](https://github.com/nanoarmando/php-focal-backports/actions) tab.
+
+## Contributing
+
+Contributions are welcome whenever a new PHP security advisory is published or another PHP branch needs to be rebuilt.
+
+### Updating for a new PHP security release
+
+These packages are unmodified rebuilds of the [packages.sury.org/php](https://packages.sury.org/php/) Ubuntu 22.04 (`jammy`) source packages (the `ondrej/php` Launchpad PPA was retired in November 2026), so the rebuild can only start once `packages.sury.org/php` publishes the patched `jammy` sources.
+
+1. **Check the latest published `jammy` versions on `packages.sury.org/php`:**
+
+   ```bash
+   curl -fsSL "https://packages.sury.org/php/dists/jammy/main/source/Sources.gz" \
+     | gunzip | grep -A 2 -E '^Package: php(8\.1|8\.0|7\.4|7\.3|5\.6)$'
+   ```
+
+2. **Verify the CVE IDs in the upstream Debian changelog:** inspect `debian/changelog` inside the `.debian.tar.xz` from `https://packages.sury.org/php/pool/main/p/<source>/` to confirm the exact bracketed `[CVE-...]` entries recorded for the fix.
+
+3. **Increment the backport suffix (`backportN` -> `backportN+1`)** so `dpkg` treats the new packages as an upgrade over the previous release and earlier releases remain available.
+
+4. **Update the repository files:**
+
+   | File | What to update |
+   |---|---|
+   | [`.github/workflows/build.yml`](.github/workflows/build.yml) | Bump `RELEASE_TAG` to `focal-backportN`. For each matrix entry, update `jammy_version` (without epoch, because `.dsc` filenames omit it) and `new_version` (keep the `1:` epoch on `php8.0` and `php7.4`, ending in `+ubuntu20.04.1+backportN`). Update the release `--notes` with the new CVEs. |
+   | [`build.sh`](build.sh) | Update the `dch` changelog message with the new CVE IDs. |
+   | [`test.sh`](test.sh) | Update the `changelog.Debian.gz` `grep -F` check to match the new CVE IDs from the upstream changelog. |
+   | [`install.sh`](install.sh) | Bump `TARGET_SUFFIX` to `backportN` so servers already on an earlier `+backport` release upgrade to the new one. |
+   | [`README.md`](README.md) | Update the top security callout, the [Available versions](#available-versions) table, and `+backportN` references. |
+   | [`AGENTS.md`](AGENTS.md) | Keep in sync if workflow conventions or scripts changed. |
+
+5. **Open a Pull Request:**
+   - Do not modify upstream PHP sources or Debian packaging beyond the version number and changelog entry added by `build.sh`.
+   - Keep `nocheck` enabled in `build.sh` (the upstream test suite takes hours and is not needed when rebuilding tested upstream sources).
+   - Once merged to `main` (or triggered via `workflow_dispatch`), GitHub Actions builds, tests in clean `ubuntu:20.04` containers, and publishes the passing versions to the new release tag.
+
+### Adding a PHP version
+
+To add another PHP branch maintained by `ondrej/php`:
+
+1. Add a matrix entry to both the `build` and `test` jobs in [`.github/workflows/build.yml`](.github/workflows/build.yml).
+2. Add the version to `SUPPORTED` in [`install.sh`](install.sh).
+3. Update the PHP badge, [Available versions](#available-versions), and [Included packages](#included-packages) tables in [`README.md`](README.md) (derive the binary package list from the `Package:` lines of the source package's `debian/control`).
 
 ## Limitations
 

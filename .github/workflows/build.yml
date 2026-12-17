@@ -10,7 +10,7 @@ permissions:
 
 env:
   # Keep in sync with the "+backportN" suffix of every matrix new_version.
-  RELEASE_TAG: focal-backport1
+  RELEASE_TAG: focal-backport2
 
 jobs:
   build:
@@ -22,20 +22,20 @@ jobs:
       matrix:
         include:
           - source: php8.1
-            jammy_version: 8.1.34-9
-            new_version: 8.1.34-9+ubuntu20.04.1+backport1
+            jammy_version: 8.1.34-20
+            new_version: 8.1.34-20+ubuntu20.04.1+backport2
           - source: php8.0
-            jammy_version: 8.0.30-25
-            new_version: 1:8.0.30-25+ubuntu20.04.1+backport1
+            jammy_version: 8.0.30-37
+            new_version: 1:8.0.30-37+ubuntu20.04.1+backport2
           - source: php7.4
-            jammy_version: 7.4.33-31
-            new_version: 1:7.4.33-31+ubuntu20.04.1+backport1
+            jammy_version: 7.4.33-43
+            new_version: 1:7.4.33-43+ubuntu20.04.1+backport2
           - source: php7.3
-            jammy_version: 7.3.33-35
-            new_version: 7.3.33-35+ubuntu20.04.1+backport1
+            jammy_version: 7.3.33-47
+            new_version: 7.3.33-47+ubuntu20.04.1+backport2
           - source: php5.6
-            jammy_version: 5.6.40-104
-            new_version: 5.6.40-104+ubuntu20.04.1+backport1
+            jammy_version: 5.6.40-114
+            new_version: 5.6.40-114+ubuntu20.04.1+backport2
     steps:
       - uses: actions/checkout@v7
 
@@ -118,6 +118,6 @@ jobs:
             gh release create "$RELEASE_TAG" \
               --target "$GITHUB_SHA" \
               --title "PHP rebuilds for Ubuntu 20.04 ($RELEASE_TAG)" \
-              --notes "Patched PHP packages for Ubuntu 20.04 (amd64), including the fixes for CVE-2026-109618 and CVE-2026-109619. See the README for the included packages and the installation steps."
+              --notes "Patched PHP packages for Ubuntu 20.04 (amd64), including the December 17, 2026 PHP security release fixes (CVE-2026-151113, CVE-2026-151070, CVE-2026-128988, CVE-2026-150691, and others) as well as earlier backported fixes (CVE-2026-109618, CVE-2026-109619, CVE-2026-126714). See the README for the included packages and the installation steps."
           fi
           gh release upload "$RELEASE_TAG" dist/* --clobber
